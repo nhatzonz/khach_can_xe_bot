@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv*/
+venv/
+
+# macOS
+.DS_Store
+
+# Đăng nhập Facebook (cookie, phiên đăng nhập) — tuyệt đối không đưa lên
+fb_profiles/
+
+# Cấu hình riêng: có token Telegram, ID chat
+config.json
+config.json.tmp
+
+# Dữ liệu chạy tool
+cho_gui.json
+da_bao.json
+da_quet.json
+da_xem_tuyen.json
+trang_thai_nhom.json
+*.xlsx
+sao_luu/
+file_gui_telegram/
+
+# Nhật ký, khoá chạy
+*.log
+tool.lock
+*.tmp

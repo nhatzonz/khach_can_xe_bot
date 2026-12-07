@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 
 import loc_bai
 import luu_tru
+import nhom_phu
 import thong_bao
 from paths import data_path
 
@@ -75,10 +76,19 @@ class BaoTin:
         self.cu_trong_nhom = []      # khách cũ hơn 2 giờ (đọc bù) của nhóm đang quét
         self.so_dang_lai = 0
 
-    def _duoc_nhan(self):
+    def _bat_tin(self):
         c = self.cfg
-        return bool(c.get("telegram_bat") and c.get("telegram_tin_tung_bai")
-                    and c.get("telegram_token") and c.get("telegram_chat_id"))
+        return bool(c.get("telegram_bat") and c.get("telegram_tin_tung_bai") and c.get("telegram_token"))
+
+    def _duoc_nhan(self):
+        return self._bat_tin() and bool(self.cfg.get("telegram_chat_id"))
+
+    def _cac_chat(self, bai):
+        """Chat nhận tin của bài: nhóm chính + các nhóm phụ có tỉnh khớp."""
+        ds = [self.cfg["telegram_chat_id"]] if self._duoc_nhan() else []
+        if self._bat_tin():
+            ds += [n["chat_id"] for n in nhom_phu.nhom_cua_bai(self.cfg, bai)]
+        return list(dict.fromkeys(thong_bao.lam_sach(c) for c in ds))
 
     def thay(self, bai):
         """Quyết định cho 1 khách mới thấy. Gắn thêm vào `bai`:
@@ -103,20 +113,30 @@ class BaoTin:
                 self.so.bai[khoa] = bay_gio
             self.so.ghi()
 
-        if not self._duoc_nhan():
+        if not self._bat_tin():
             return
         luc_dang = luu_tru._ra_gio(bai.get("thoi_gian_dang"))
         if luc_dang and datetime.now() - luc_dang > timedelta(hours=NHAN_NGAY_NEU_MOI_HON_GIO):
             self.cu_trong_nhom.append(bai)   # đọc bù bài cũ: gộp thành 1 tin tóm tắt cuối nhóm
             return
-        thong_bao.xep_hang_tin(self.cfg["telegram_token"], self.cfg["telegram_chat_id"],
-                               thong_bao.soan_tin(bai), self.log)
+        nd = thong_bao.soan_tin(bai)
+        for chat in self._cac_chat(bai):
+            thong_bao.xep_hang_tin(self.cfg["telegram_token"], chat, nd, self.log)
 
     def xong_nhom(self, ten_nhom):
-        """Gửi 1 tin tóm tắt cho các khách cũ (đọc bù) của nhóm vừa quét."""
+        """Gửi 1 tin tóm tắt cho các khách cũ (đọc bù) của nhóm vừa quét — nhóm chính nhận đủ,
+        mỗi nhóm phụ nhận tóm tắt riêng phần khách thuộc tuyến của mình."""
         ds, self.cu_trong_nhom = self.cu_trong_nhom, []
-        if not ds or not self._duoc_nhan():
+        if not ds or not self._bat_tin():
             return
+        if self._duoc_nhan():
+            self._gui_tom_tat(self.cfg["telegram_chat_id"], ds, ten_nhom)
+        for n in nhom_phu.danh_sach(self.cfg):
+            rieng = [b for b in ds if nhom_phu.khop_bai(n, b)]
+            if rieng and thong_bao.lam_sach(n["chat_id"]) != thong_bao.lam_sach(self.cfg.get("telegram_chat_id")):
+                self._gui_tom_tat(n["chat_id"], rieng, ten_nhom)
+
+    def _gui_tom_tat(self, chat, ds, ten_nhom):
         gio = sorted(g for g in (luu_tru._ra_gio(b.get("thoi_gian_dang")) for b in ds) if g)
         tu = f"{(datetime.now() - gio[0]).total_seconds() / 3600:.0f}" if gio else "?"
         den = f"{(datetime.now() - gio[-1]).total_seconds() / 3600:.0f}" if gio else "?"
@@ -124,4 +144,4 @@ class BaoTin:
         nd = (f"📋 <b>Đọc bù {len(ds)} khách cũ</b> ở nhóm {html.escape(ten_nhom)}\n"
               f"Đăng khoảng {den}–{tu} giờ trước, {co_sdt} khách có SĐT.\n"
               "Không nhắn từng tin để tránh tràn — xem đủ trong file Excel gửi kèm theo chu kỳ, hoặc gõ /homnay.")
-        thong_bao.xep_hang_tin(self.cfg["telegram_token"], self.cfg["telegram_chat_id"], nd, self.log)
+        thong_bao.xep_hang_tin(self.cfg["telegram_token"], chat, nd, self.log)

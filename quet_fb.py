@@ -187,6 +187,29 @@ _JS_BUNG_XEM_THEM = r"""
 }
 """
 
+# Bước 1b: với một số nick (thường là nick mới), Facebook để link mốc thời gian dạng giả
+# "?__cft__…" và chỉ điền link bài thật khi chuột rê qua. Giả lập rê chuột lên các link đó
+# ở những bài chưa đọc, chờ một chút rồi mới đọc.
+_JS_HIEN_LINK = r"""
+() => {
+""" + _JS_DS_BAI + r"""
+  let dem = 0;
+  for (const it of items) {
+    if (it.dataset.tqd === '1') continue;
+    for (const a of it.querySelectorAll('a[href]')) {
+      const h = a.getAttribute('href') || '';
+      if (!(h.startsWith('?__cft__') || h === '#')) continue;
+      for (const ev of ['mouseover', 'mouseenter', 'focusin', 'focus']) {
+        const Loai = ev.startsWith('focus') ? FocusEvent : MouseEvent;
+        a.dispatchEvent(new Loai(ev, {bubbles: ev === 'mouseover' || ev === 'focusin'}));
+      }
+      dem++;
+    }
+  }
+  return dem;
+}
+"""
+
 # Bước 2: đọc các bài đang hiển thị trong feed mà chưa đọc lần nào.
 _JS_DOC_BAI = r"""
 () => {
@@ -228,14 +251,31 @@ _JS_DOC_BAI = r"""
     const tg = it.querySelector('[data-ad-rendering-role="profile_name"] a, [data-ad-rendering-role="profile_name"], h2 a, h3 a, h4 a, strong a');
     // Link bài = link đầu tiên trỏ tới bài viết (bài chia sẻ thì link sau là của bài gốc).
     // Chữ của chính link đó là thời gian đăng: "18 phút", "Hôm qua lúc 14:30"...
-    let link = '', thoiGian = '';
+    // Có nick bị Facebook xáo chữ trên link (ký tự U+034F / ảnh SVG): khi đó lấy giờ từ nhãn ẩn
+    // aria-describedby ("Thứ Hai, 7 Tháng 12, 2026 lúc 19:52") hoặc aria-labelledby ("36 phút, 36 phút trước").
+    const nhan = (a, thuoc_tinh) => {
+      const id = a.getAttribute(thuoc_tinh);
+      const el = id && document.getElementById(id);
+      return el ? (el.innerText || el.textContent || '').trim() : '';
+    };
+    let link = '', thoiGian = '', conGia = false;
     for (const a of it.querySelectorAll('a[href]')) {
       const h = a.href || '';
+      if ((a.getAttribute('href') || '').startsWith('?__cft__')) conGia = true;
       if (/\/groups\/[^/]+\/(posts|permalink)\/\d+/.test(h) || /story_fbid=|\/permalink\.php/.test(h)) {
         link = h;
-        thoiGian = (a.getAttribute('aria-label') || a.innerText || '').trim();
+        const chu = (a.getAttribute('aria-label') || a.innerText || '').trim();
+        thoiGian = nhan(a, 'aria-describedby')
+          || (chu && !chu.includes('\u034f') ? chu : '')
+          || nhan(a, 'aria-labelledby').split(',')[0].trim();
         break;
       }
+    }
+    if (!link && conGia) {
+      // Link bài chưa được điền: để lần cuộn sau rê chuột lại, tối đa 3 lần rồi đọc không link
+      const lan = parseInt(it.dataset.tqdLink || '0') + 1;
+      it.dataset.tqdLink = String(lan);
+      if (lan < 3) continue;
     }
     it.dataset.tqd = '1';
     // Tên hay dính thêm "· Theo dõi" / "Chỉ báo trạng thái online": lấy dòng tên thật đầu tiên
@@ -404,6 +444,8 @@ def quet_nhom(page, link_nhom, cfg, da_quet, moc_truoc, dung, log, bao=None, tie
         try:
             if page.evaluate(_JS_BUNG_XEM_THEM):
                 _ngu(random.uniform(1.2, 2.2), dung)
+            if page.evaluate(_JS_HIEN_LINK):
+                _ngu(random.uniform(0.6, 1.2), dung)
             cac_bai = page.evaluate(_JS_DOC_BAI)
             loi_doc = 0
         except Exception as e:
@@ -756,4 +798,4 @@ def _luu_va_bao(cac_bai, xem_lai, cfg, log):
     # hàng chờ file Telegram — bỏ bài đăng lại và bài "cần xem lại".
     moi_that = [b for b in cac_bai if not b.get("dang_lai")]
     if moi_that and cfg.get("telegram_bat") and cfg.get("telegram_gui_file"):
-        gui_dinh_ky.them(moi_that)
+        gui_dinh_ky.them(moi_that, cfg)

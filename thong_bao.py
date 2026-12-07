@@ -21,9 +21,16 @@ def lam_sach(gia_tri):
 # Telegram giới hạn: nhóm ~20 tin/phút, chat riêng ~1 tin/giây. Gửi nhanh hơn sẽ bị
 # trả lỗi 429 "Too Many Requests: retry after N" và tin đó mất. Mọi lần gửi đi qua
 # đây: xếp hàng, giữ khoảng cách, bị 429 thì chờ đúng N giây rồi gửi lại.
-_khoa_gui = threading.Lock()
+# Mỗi chat 1 khoá riêng: nhóm chính và các nhóm phụ gửi song song, không chờ nhau.
+_khoa_tao = threading.Lock()
+_khoa_chat = {}
 _lan_gui_cuoi = {}
 SO_LAN_THU = 4
+
+
+def _khoa_cua(chat_id):
+    with _khoa_tao:
+        return _khoa_chat.setdefault(chat_id, threading.Lock())
 
 
 def _khoang_cach(chat_id):
@@ -34,7 +41,7 @@ def _gui_co_nhip(chat_id, gui_mot_lan):
     """`gui_mot_lan()` trả (ok, lỗi, chờ_giây_nếu_429)."""
     chat_id = lam_sach(chat_id)
     loi = ""
-    with _khoa_gui:
+    with _khoa_cua(chat_id):
         for _ in range(SO_LAN_THU):
             con = _lan_gui_cuoi.get(chat_id, 0) + _khoang_cach(chat_id) - time.time()
             if con > 0:
@@ -94,26 +101,35 @@ def gui_telegram(token, chat_id, noi_dung_html):
 
 
 # ---------------- Hàng chờ tin nhắn (gửi nền, không bắt việc quét phải đợi) ----------------
-_hang_tin = queue.Queue()
-_luong_tin = None
+# Mỗi chat 1 hàng + 1 luồng gửi riêng: tin nhóm phụ không làm tin nhóm chính phải xếp sau.
+_khoa_hang = threading.Lock()
+_hang_tin = {}     # {chat_id: queue.Queue}
+_luong_tin = {}    # {chat_id: Thread}
 
 
 def xep_hang_tin(token, chat_id, noi_dung_html, log=None):
-    """Đưa 1 tin vào hàng chờ; luồng nền gửi lần lượt đúng nhịp. Không chặn người gọi."""
-    global _luong_tin
-    _hang_tin.put((token, chat_id, noi_dung_html, log))
-    if _luong_tin is None or not _luong_tin.is_alive():
-        _luong_tin = threading.Thread(target=_chay_hang_tin, daemon=True)
-        _luong_tin.start()
+    """Đưa 1 tin vào hàng chờ của chat đó; luồng nền gửi lần lượt đúng nhịp. Không chặn người gọi."""
+    chat_id = lam_sach(chat_id)
+    with _khoa_hang:
+        hang = _hang_tin.setdefault(chat_id, queue.Queue())
+        hang.put((token, chat_id, noi_dung_html, log))
+        luong = _luong_tin.get(chat_id)
+        if luong is None or not luong.is_alive():
+            luong = threading.Thread(target=_chay_hang_tin, args=(hang,), daemon=True)
+            _luong_tin[chat_id] = luong
+            luong.start()
 
 
-def so_tin_dang_cho():
-    return _hang_tin.qsize()
+def so_tin_dang_cho(chat_id=None):
+    if chat_id is not None:
+        hang = _hang_tin.get(lam_sach(chat_id))
+        return hang.qsize() if hang else 0
+    return sum(h.qsize() for h in list(_hang_tin.values()))
 
 
-def _chay_hang_tin():
+def _chay_hang_tin(hang):
     while True:
-        token, chat_id, nd, log = _hang_tin.get()
+        token, chat_id, nd, log = hang.get()
         try:
             ok, loi = gui_telegram(token, chat_id, nd)
             if not ok and log:

@@ -54,6 +54,7 @@ MAC_DINH = {
     "telegram_tin_tung_bai": True,     # gửi tin nhắn ngay khi thấy từng bài
     "telegram_gui_file": True,         # gửi file Excel các bài mới theo chu kỳ
     "telegram_chu_ky_file_phut": 30,
+    "telegram_nhom_phu": [],           # nhóm Telegram phụ theo tuyến (xem nhom_phu.py)
     "tu_khoi_dong": False,             # tự mở tool khi bật máy / đăng nhập
     "tu_quet_khi_mo": False,           # mở tool là tự bắt đầu quét tự động
 }

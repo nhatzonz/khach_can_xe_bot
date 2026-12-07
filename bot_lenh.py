@@ -8,11 +8,12 @@ bị bỏ qua. Lệnh chỉ có tác dụng khi máy đang bật và tool đang 
 Các việc đụng tới giao diện (bắt đầu / dừng quét) không làm trực tiếp ở đây mà
 gọi qua đối tượng `dieu_khien` (cửa sổ tool) — nó tự chuyển sang luồng giao diện.
 """
-import hashlib
 import html
 import json
 import os
+import queue
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -22,6 +23,7 @@ from datetime import datetime, timedelta
 import gui_dinh_ky
 import loc_bai
 import luu_tru
+import nhom_phu
 import thong_bao
 from paths import data_path
 
@@ -35,7 +37,7 @@ DANH_SACH_LENH = [
     ("quet", "Quét ngay 1 lượt"),
     ("batdau", "Bật quét tự động"),
     ("dung", "Dừng quét"),
-    ("file", "Gửi ngay file các bài mới chưa gửi · /file 2h hoặc /file 3h20 để chỉ lấy bài trong khoảng đó · thêm ct để xem chi tiết"),
+    ("file", "Gửi ngay file các bài mới chưa gửi, kèm nội dung từng bài · /file 2h hoặc /file 3h20 để chỉ lấy bài trong khoảng đó"),
     ("homnay", "Gửi file toàn bộ khách hôm nay"),
     ("tuyen", "Lọc khách theo tỉnh, vd: /tuyen Thanh Hoá · /tuyen Ha Noi 30 · /tuyen HCM 1h20p · thêm ct để xem chi tiết, all để xem cả khách đã xem"),
 ]
@@ -48,11 +50,24 @@ def _goi_api(token, phuong_thuc, tham_so=None, timeout=35):
         return json.loads(r.read().decode())
 
 
-def noi_dung_lenh():
+def _lenh_cua(cfg=None):
+    """Danh sách lệnh dùng được ở chat này (nhóm phụ không có lệnh điều khiển cả tool)."""
+    if cfg and nhom_phu.cua(cfg):
+        return [(t, m) for t, m in DANH_SACH_LENH if t in nhom_phu.LENH_NHOM_PHU]
+    return DANH_SACH_LENH
+
+
+def noi_dung_lenh(cfg=None):
+    n = nhom_phu.cua(cfg or {})
     dong = ["🤖 <b>Các lệnh điều khiển tool</b>", ""]
-    for ten, mo_ta in DANH_SACH_LENH:
+    if n:
+        dong[0] = f"🤖 <b>Các lệnh của nhóm {html.escape(n.get('ten') or '')}</b>"
+        dong.append(f"Nhóm này nhận khách {html.escape(nhom_phu.mo_ta_day_du(n))}\n")
+    for ten, mo_ta in _lenh_cua(cfg):
         dong.append(f"/{ten} — {html.escape(mo_ta)}")
     dong += ["", "Lệnh chỉ chạy khi máy đang bật và tool đang mở."]
+    if n:
+        dong.append("Chỉ người được chủ tool cấp quyền mới dùng được lệnh; người khác chỉ xem tin.")
     return "\n".join(dong)
 
 
@@ -113,6 +128,14 @@ def noi_dung_cau_hinh(cfg):
         "• Người được dùng lệnh: " + (f"{len(re.findall(r'[0-9]+', str(cfg.get('telegram_nguoi_ra_lenh'))))} người"
                                       if cfg.get("telegram_nguoi_ra_lenh") else "mọi người trong nhóm"),
         f"• File Excel bài mới: " + (f"✅ mỗi {cfg.get('telegram_chu_ky_file_phut')} phút" if cfg.get("telegram_gui_file") else "❌ tắt"),
+    ]
+    phu = cfg.get("telegram_nhom_phu") or []
+    dong.append(f"• Nhóm phụ theo tuyến: {len(nhom_phu.danh_sach(cfg))} đang bật" if phu else "• Nhóm phụ theo tuyến: chưa có")
+    for n in phu:
+        bat = n in nhom_phu.danh_sach(cfg)
+        so_quyen = len(re.findall(r"[0-9]+", str(n.get("nguoi_ra_lenh") or "")))
+        dong.append(f"   – {'✅' if bat else '❌'} {e(n.get('ten') or '?')}: {e(nhom_phu.mo_ta_tinh(n))} · {so_quyen} người được dùng lệnh")
+    dong += [
         "",
         "<b>Chạy 24/7</b>",
         f"• Tự mở tool khi bật máy: {_bat_tat(tu_khoi_dong.dang_bat())}",
@@ -191,19 +214,17 @@ GIU_DA_XEM_NGAY = 7
 
 def _khoa_dong(d):
     """Nhận diện 1 khách trong Excel: theo link bài, không có link thì theo SĐT + giờ + nội dung."""
-    if thong_bao.co_link_bai(str(d.get("Link bài") or "")):   # link nhóm thì mọi bài trong nhóm giống nhau
-        return str(d["Link bài"])
-    gio = d.get("Thời gian đăng") or d.get("Thời gian quét")
-    goc = f"{d.get('SĐT') or ''}|{gio}|{str(d.get('Nội dung gốc') or '')[:200]}"
-    return "nd:" + hashlib.sha1(goc.encode()).hexdigest()
+    return luu_tru.khoa_dong(d)
 
 
 class SoDaXemTuyen:
-    """Nhớ khách nào đã gửi qua /tuyen, theo từng tỉnh: {tỉnh: {khoá khách: lúc gửi}}."""
+    """Nhớ khách nào đã gửi qua /tuyen, theo từng tỉnh: {tỉnh: {khoá khách: lúc gửi}}.
+    Mỗi nhóm phụ có sổ riêng: nhóm này xem rồi không làm nhóm khác bị ẩn khách."""
 
-    def __init__(self):
+    def __init__(self, ma=None):
+        self.file = FILE_DA_XEM_TUYEN if not ma else data_path(f"da_xem_tuyen_{ma}.json")
         try:
-            with open(FILE_DA_XEM_TUYEN, encoding="utf-8") as f:
+            with open(self.file, encoding="utf-8") as f:
                 self.d = json.load(f)
         except (OSError, ValueError):
             self.d = {}
@@ -218,10 +239,17 @@ class SoDaXemTuyen:
         ds = self.d.setdefault(tinh, {})
         for d in cac_dong:
             ds[_khoa_dong(d)] = bay_gio
-        tam = FILE_DA_XEM_TUYEN + ".tmp"
+        tam = self.file + ".tmp"
         with open(tam, "w", encoding="utf-8") as f:
             json.dump(self.d, f, ensure_ascii=False)
-        os.replace(tam, FILE_DA_XEM_TUYEN)
+        os.replace(tam, self.file)
+
+
+def _dong_cua(cfg):
+    """Các dòng Excel mà chat này được xem: nhóm chính xem hết, nhóm phụ chỉ khách thuộc tuyến của mình."""
+    dong = luu_tru.doc_tat_ca(cfg["file_excel"])
+    n = nhom_phu.cua(cfg)
+    return [d for d in dong if nhom_phu.khop_dong(n, d)] if n else dong
 
 
 def _khoi_chi_tiet(d, stt):
@@ -257,6 +285,19 @@ def _khoi_chi_tiet(d, stt):
     return phan + ["\n".join(dong)]
 
 
+def _khoi_file(d):
+    """1 khách cho /file: dòng 'giờ · tuyến · SĐT', bên dưới là nguyên văn bài đăng (giữ cả xuống dòng).
+    Bài rất dài thì tách thành nhiều phần cho vừa giới hạn tin Telegram."""
+    gio = d.get("Thời gian đăng") or d.get("Thời gian quét")
+    dau = " · ".join([
+        gio.strftime("%H:%M %d/%m") if gio else "?",
+        f"{d.get('Tỉnh đi') or d.get('Nơi đi chi tiết') or '?'} → {d.get('Tỉnh đến') or d.get('Nơi đến chi tiết') or '?'}",
+        str(d.get("SĐT") or "không SĐT")])
+    nd = str(d.get("Nội dung gốc") or "").strip()
+    phan = [nd[i:i + KY_TU_NOI_DUNG] for i in range(0, len(nd), KY_TU_NOI_DUNG)] or [""]
+    return [f"<b>{html.escape(dau)}</b>\n{html.escape(phan[0])}"] + [html.escape(p) for p in phan[1:]]
+
+
 def _dong_ngan(d):
     """1 dòng tóm tắt 1 khách: '17:25 · Đắk Lắk → Bình Dương · 10 tấn · 0966…'"""
     gio = d.get("Thời gian đăng") or d.get("Thời gian quét")
@@ -279,6 +320,9 @@ class BotLenh:
         # Bot đang chạy sẽ "đọc mất" tin của các chat này, nên nhớ lại ở đây để
         # nút "Tự lấy Chat ID" vẫn lấy được. {chat_id: (tên, loại, thời điểm)}
         self.chat_la = {}
+        self._khoa_hang = threading.Lock()
+        self._hang_lenh = {}     # {chat_id: Queue việc}
+        self._luong_lenh = {}    # {chat_id: Thread}
 
     # ---------- vòng lặp ----------
     def chay_mai(self):
@@ -294,6 +338,7 @@ class BotLenh:
                 self._token_cu, self._offset = token, None
             try:
                 self._dat_menu(token)
+                self._dat_menu_nhom_phu(token, cfg)
                 if self._offset is None:
                     self._bo_tin_cu(token)
                 kq = _goi_api(token, "getUpdates", {"timeout": 25, "offset": self._offset or 0,
@@ -303,25 +348,21 @@ class BotLenh:
                     self._offset = u["update_id"] + 1
                     msg = u.get("message") or {}
                     chat = msg.get("chat") or {}
-                    if str(chat.get("id")) != chat_id:
+                    id_chat = str(chat.get("id"))
+                    nhom = None if id_chat == chat_id else nhom_phu.theo_chat(cfg, id_chat)
+                    if id_chat != chat_id and not nhom:
                         # Không nghe lệnh người lạ, nhưng nhớ lại để người dùng lấy Chat ID nhóm
                         ten = chat.get("title") or chat.get("first_name") or ""
-                        if str(chat.get("id")) not in self.chat_la:
-                            self.log(f"Bot nhận tin từ chat khác: '{ten}' (Chat ID {chat.get('id')}) — "
+                        if id_chat not in self.chat_la:
+                            self.log(f"Bot nhận tin từ chat khác: '{ten}' (Chat ID {id_chat}) — "
                                      "không làm theo lệnh. Muốn dùng chat này thì bấm 'Tự lấy Chat ID'.")
-                        self.chat_la[str(chat.get("id"))] = (ten, chat.get("type", ""), time.time())
-                        continue   # chỉ nghe chủ bot
+                        self.chat_la[id_chat] = (ten, chat.get("type", ""), time.time())
+                        continue   # chỉ nghe chủ bot và các nhóm phụ đã cài
                     chu = (msg.get("text") or "").strip()
                     if chu.startswith("/"):
-                        nguoi = msg.get("from") or {}
-                        if chu[1:].split()[:1] and chu[1:].split()[0].split("@")[0].lower() == "id":
-                            self._tra_loi(cfg, f"ID Telegram của {html.escape(nguoi.get('first_name') or 'bạn')}: "
-                                               f"<code>{nguoi.get('id')}</code>")
-                        elif duoc_ra_lenh(cfg, nguoi.get("id")):
-                            self._xu_ly(chu, cfg)
-                        else:
-                            self.log(f"⛔ Từ chối lệnh {chu[:30]} của {nguoi.get('first_name')} (ID {nguoi.get('id')})")
-                            self._tra_loi(cfg, "⛔ Bạn chưa được cấp quyền dùng lệnh. Gõ /id rồi gửi số đó cho chủ tool.")
+                        c = nhom_phu.cfg_cho(cfg, nhom) if nhom else cfg
+                        # Mỗi chat 1 hàng lệnh riêng: nhóm này gửi file lâu không làm nhóm khác phải chờ
+                        self._giao(id_chat, lambda chu=chu, c=c, nguoi=msg.get("from") or {}: self._nhan_lenh(chu, c, nguoi))
             except urllib.error.HTTPError as e:
                 loi_lien_tiep += 1
                 if e.code == 409:
@@ -332,6 +373,37 @@ class BotLenh:
             except Exception:
                 loi_lien_tiep += 1
                 time.sleep(min(60, 5 * loi_lien_tiep))
+
+    def _giao(self, id_chat, viec):
+        with self._khoa_hang:
+            hang = self._hang_lenh.setdefault(id_chat, queue.Queue())
+            hang.put(viec)
+            luong = self._luong_lenh.get(id_chat)
+            if luong is None or not luong.is_alive():
+                luong = threading.Thread(target=self._chay_hang_lenh, args=(hang,), daemon=True)
+                self._luong_lenh[id_chat] = luong
+                luong.start()
+
+    def _chay_hang_lenh(self, hang):
+        while True:
+            viec = hang.get()
+            try:
+                viec()
+            except Exception as e:
+                self.log(f"⚠ Lỗi xử lý lệnh Telegram: {e}")
+
+    def _nhan_lenh(self, chu, cfg, nguoi):
+        nhom = nhom_phu.cua(cfg)
+        ten_lenh = (chu[1:].split() or [""])[0].split("@")[0].lower()
+        if ten_lenh == "id":
+            self._tra_loi(cfg, f"ID Telegram của {html.escape(nguoi.get('first_name') or 'bạn')}: "
+                               f"<code>{nguoi.get('id')}</code>")
+        elif nhom_phu.duoc_ra_lenh(nhom, nguoi.get("id")) if nhom else duoc_ra_lenh(cfg, nguoi.get("id")):
+            self._xu_ly(chu, cfg)
+        else:
+            noi = f" ở nhóm {nhom.get('ten')}" if nhom else ""
+            self.log(f"⛔ Từ chối lệnh {chu[:30]} của {nguoi.get('first_name')} (ID {nguoi.get('id')}){noi}")
+            self._tra_loi(cfg, "⛔ Bạn chưa được cấp quyền dùng lệnh. Gõ /id rồi gửi số đó cho chủ tool.")
 
     def _bo_tin_cu(self, token):
         """Lúc mới mở tool: bỏ qua lệnh gửi từ khi tool còn tắt, tránh chạy lại lệnh cũ."""
@@ -350,6 +422,23 @@ class BotLenh:
         except Exception:
             pass
 
+    def _dat_menu_nhom_phu(self, token, cfg):
+        """Nhóm phụ: menu chỉ hiện các lệnh được dùng ở đó."""
+        da = getattr(self, "_menu_nhom_phu", {})
+        self._menu_nhom_phu = da
+        lenh = json.dumps([{"command": t, "description": m[:256]} for t, m in DANH_SACH_LENH
+                           if t in nhom_phu.LENH_NHOM_PHU], ensure_ascii=False)
+        for n in nhom_phu.danh_sach(cfg):
+            chat = thong_bao.lam_sach(n["chat_id"])
+            if da.get(chat) == token:
+                continue
+            try:
+                _goi_api(token, "setMyCommands", {"commands": lenh,
+                                                  "scope": json.dumps({"type": "chat", "chat_id": chat})}, timeout=20)
+                da[chat] = token
+            except Exception:
+                da[chat] = token   # nhóm chưa thêm bot / lỗi: không thử lại liên tục, menu không quan trọng
+
     # ---------- xử lý lệnh ----------
     def _tra_loi(self, cfg, noi_dung):
         ok, _ = thong_bao.gui_telegram(cfg["telegram_token"], cfg["telegram_chat_id"], noi_dung)
@@ -360,10 +449,12 @@ class BotLenh:
         lenh = lenh.split("@")[0].lower()   # "/trangthai@ten_bot" trong nhóm
         self.log(f"📩 Telegram: /{lenh} {tham_so}".rstrip())
         try:
-            if lenh in ("lenh", "start", "help"):
-                self._tra_loi(cfg, noi_dung_lenh())
+            if nhom_phu.cua(cfg) and lenh not in nhom_phu.LENH_NHOM_PHU and lenh in dict(DANH_SACH_LENH):
+                self._tra_loi(cfg, f"Lệnh /{html.escape(lenh)} chỉ dùng ở nhóm chính.\n\n" + noi_dung_lenh(cfg))
+            elif lenh in ("lenh", "start", "help"):
+                self._tra_loi(cfg, noi_dung_lenh(cfg))
             elif lenh == "trangthai":
-                self._tra_loi(cfg, self.dk.trang_thai_bot())
+                self._tra_loi(cfg, self.dk.trang_thai_bot(cfg))
             elif lenh == "cauhinh":
                 self._gui_danh_sach(cfg, "", [[d] for d in noi_dung_cau_hinh(cfg).split("\n")])
             elif lenh == "quet":
@@ -379,25 +470,26 @@ class BotLenh:
             elif lenh == "tuyen":
                 self._lenh_tuyen(cfg, tham_so)
             else:
-                self._tra_loi(cfg, f"Không hiểu lệnh /{html.escape(lenh)}.\n\n" + noi_dung_lenh())
+                self._tra_loi(cfg, f"Không hiểu lệnh /{html.escape(lenh)}.\n\n" + noi_dung_lenh(cfg))
         except Exception as e:
             self._tra_loi(cfg, f"⚠ Lỗi khi chạy lệnh: {html.escape(str(e))}")
 
     def _lenh_file(self, cfg, tham_so=""):
-        tham_so, chi_tiet = tach_co_chi_tiet(tham_so)
+        tham_so, _ = tach_co_chi_tiet(tham_so)   # /file luôn hiện chi tiết; gõ thêm "ct" như trước vẫn được
         du, phut = tach_khoang_thoi_gian(tham_so)
         if du:   # gõ sai thì hỏi lại, không gửi nhầm cả danh sách rồi tính là đã xem
             self._tra_loi(cfg, "Không hiểu khoảng thời gian. Ví dụ:\n"
                                "<code>/file</code> (mọi bài chưa gửi)\n"
-                               "<code>/file 30</code> (30 phút qua) · <code>/file 2h</code> · <code>/file 3h20</code>\n"
-                               "Thêm <code>ct</code> để xem chi tiết: <code>/file 2h ct</code>")
+                               "<code>/file 30</code> (30 phút qua) · <code>/file 2h</code> · <code>/file 3h20</code>")
             return
         tu = datetime.now() - timedelta(minutes=phut) if phut else None
-        cho = gui_dinh_ky.so_bai_cho()
+        if nhom_phu.cua(cfg):
+            gui_dinh_ky.khoi_tao_nhom_phu(cfg, nhom_phu.cua(cfg))
+        cho = gui_dinh_ky.so_bai_cho(cfg=cfg)
         if not cho:
             self._tra_loi(cfg, "Không có bài mới nào chưa gửi. Gõ /homnay để nhận file toàn bộ khách hôm nay.")
             return
-        if tu and not gui_dinh_ky.so_bai_cho(tu):
+        if tu and not gui_dinh_ky.so_bai_cho(tu, cfg=cfg):
             self._tra_loi(cfg, f"{doc_so_phut(phut)} qua không có bài nào chưa gửi. "
                                f"Còn {cho} bài cũ hơn chưa gửi — gõ /file để lấy hết.")
             return
@@ -409,12 +501,10 @@ class BotLenh:
             dong = sorted((luu_tru._bai_sang_dong(b) for b in cac_bai), key=luu_tru._khoa_sap_xep, reverse=True)
             tieu_de = f"📋 <b>{len(dong)} khách trong file vừa gửi</b>"
             if tu:
-                con = gui_dinh_ky.so_bai_cho()
+                con = gui_dinh_ky.so_bai_cho(cfg=cfg)
                 tieu_de += f" ({doc_so_phut(phut)} qua" + (f", còn {con} bài khác chưa gửi" if con else "") + ")"
-            if chi_tiet:
-                self._gui_danh_sach(cfg, tieu_de, [_khoi_chi_tiet(d, i) for i, d in enumerate(dong, 1)], "\n\n")
-            else:
-                self._gui_danh_sach(cfg, tieu_de + "\n", [[_dong_ngan(d)] for d in dong])
+            # Mỗi khách: dòng giờ · tuyến · SĐT, bên dưới là nguyên văn bài đăng
+            self._gui_danh_sach(cfg, tieu_de, [_khoi_file(d) for d in dong], "\n\n")
 
     def _gui_file_dong(self, cfg, cac_dong, ten_file, chu_thich):
         os.makedirs(THU_MUC_TAM, exist_ok=True)
@@ -433,16 +523,17 @@ class BotLenh:
 
     def _lenh_hom_nay(self, cfg):
         hom_nay = datetime.now().date()
-        dong = [d for d in luu_tru.doc_tat_ca(cfg["file_excel"])
+        dong = [d for d in _dong_cua(cfg)
                 if (luu_tru._khoa_sap_xep(d) or datetime.min).date() == hom_nay and not luu_tru.la_dang_lai(d)]
         if not dong:
-            self._tra_loi(cfg, "Hôm nay chưa có khách cần xe nào.")
+            self._tra_loi(cfg, "Hôm nay chưa có khách cần xe nào" + (" thuộc tuyến của nhóm này." if nhom_phu.cua(cfg) else "."))
             return
         co_sdt = sum(1 for d in dong if d.get("SĐT"))
-        self._gui_danh_sach(cfg, f"📋 <b>{len(dong)} khách cần xe hôm nay</b> ({co_sdt} có SĐT)\n",
-                            [[_dong_ngan(d)] for d in dong])
-        self._gui_file_dong(cfg, dong, f"khach_hom_nay_{datetime.now():%Y%m%d_%H%M}.xlsx",
-                            f"📋 <b>{len(dong)} khách cần xe hôm nay</b> ({co_sdt} có SĐT)")
+        n = nhom_phu.cua(cfg)
+        vung = f" {html.escape(nhom_phu.mo_ta_tinh(n))}" if n else ""
+        tieu_de = f"📋 <b>{len(dong)} khách cần xe{vung} hôm nay</b> ({co_sdt} có SĐT)"
+        self._gui_danh_sach(cfg, tieu_de + "\n", [[_dong_ngan(d)] for d in dong])
+        self._gui_file_dong(cfg, dong, f"khach_hom_nay_{datetime.now():%Y%m%d_%H%M}.xlsx", tieu_de)
 
     def _gui_danh_sach(self, cfg, tieu_de, cac_muc, cach="\n"):
         """Gửi HẾT danh sách, tự tách thành nhiều tin khi dài quá giới hạn Telegram.
@@ -478,11 +569,15 @@ class BotLenh:
         if phut is None:
             phut = 48 * 60
         khoang = doc_so_phut(phut)
+        n = nhom_phu.cua(cfg)
+        # Nhóm phụ hỏi tỉnh ngoài vùng của mình: chỉ ra khách giữa tỉnh đó và vùng của nhóm
+        pham_vi = (f" (chỉ khách {html.escape(nhom_phu.mo_ta_tinh(n))})"
+                   if n and (nhom_phu.theo_tuyen(n) or not nhom_phu.trong_vung(n, tinh)) else "")
         tu = datetime.now() - timedelta(minutes=phut)
-        dong = [d for d in luu_tru.doc_tat_ca(cfg["file_excel"])
+        dong = [d for d in _dong_cua(cfg)
                 if tinh in (d.get("Tỉnh đi"), d.get("Tỉnh đến")) and (luu_tru._khoa_sap_xep(d) or datetime.min) >= tu
                 and not luu_tru.la_dang_lai(d)]
-        so_da_xem = SoDaXemTuyen()
+        so_da_xem = SoDaXemTuyen((nhom_phu.cua(cfg) or {}).get("ma"))
         bo_qua = 0
         if not xem_ca_cu:
             con = [d for d in dong if not so_da_xem.da_xem(tinh, d)]
@@ -490,11 +585,11 @@ class BotLenh:
         goi_y_all = (f" (đã ẩn {bo_qua} khách đã xem — thêm <code>all</code> để xem lại)" if bo_qua else "")
         if not dong:
             self._tra_loi(cfg, f"{khoang} qua không có khách {'mới ' if bo_qua else ''}nào đi/đến "
-                               f"<b>{html.escape(tinh)}</b>{goi_y_all}.")
+                               f"<b>{html.escape(tinh)}</b>{pham_vi}{goi_y_all}.")
             return
         di = sum(1 for d in dong if d.get("Tỉnh đi") == tinh)
         tieu_de = (f"📍 <b>{html.escape(tinh)}</b> — {len(dong)} khách {'mới ' if bo_qua else ''}trong {khoang} qua "
-                   f"({di} đi từ, {len(dong) - di} đến){goi_y_all}")
+                   f"({di} đi từ, {len(dong) - di} đến){pham_vi}{goi_y_all}")
         if chi_tiet:
             da_hien = self._gui_danh_sach(cfg, tieu_de, [_khoi_chi_tiet(d, i) for i, d in enumerate(dong, 1)], "\n\n")
         else:

@@ -170,7 +170,10 @@ def tach_tuyen(noi_dung):
     def hop_le(x):
         # Đoán từ chữ nối chung chung dễ ra rác: "10", "6h30", hay cả một câu dài
         x = x.strip()
-        return bool(x) and re.search(r"[^\W\d_]", x) is not None and len(x.split()) <= 6 \
+        # Dài quá 6 chữ thường là cả câu; nhưng liệt kê nhiều nơi có tên tỉnh ("Cam Vũ, Cam Thủy, Cam Lộ,
+        # Quảng Trị") thì vẫn nhận, tối đa 12 chữ.
+        so_chu = len(x.split())
+        return bool(x) and re.search(r"[^\W\d_]", x) is not None and (so_chu <= 6 or (so_chu <= 12 and tim_tinh(x))) \
             and not re.fullmatch(r"[\d\s:hHgG'.]+(?:phút)?", x) and not re.search(r"\b\d{1,2}h\d{0,2}\b", x)
 
     def lam_sach(u):
@@ -268,22 +271,23 @@ _DIA_DANH = {
     "Hải Phòng": "thuỷ nguyên, kiến an, vĩnh bảo", "Đà Nẵng": "đnang, liên chiểu, hoà khánh, hoà vang",
     "Quảng Ninh": "hạ long, cẩm phả, uông bí, móng cái, đông triều, mạo khê, bãi cháy, vân đồn, quảng yên",
     "Bắc Ninh": "từ sơn, quế võ, yên phong", "Bắc Giang": "lục ngạn, lục nam, việt yên",
-    "Hưng Yên": "phố nối, mỹ hào, văn lâm", "Hải Dương": "chí linh, kinh môn", "Vĩnh Phúc": "vĩnh yên, phúc yên, bình xuyên",
+    "Hưng Yên": "phố nối, mỹ hào, văn lâm", "Hải Dương": "chí linh, kinh môn", "Vĩnh Phúc": "vĩnh yên, phúc yên, bình xuyên, vĩnh tường",
     "Phú Thọ": "việt trì", "Lạng Sơn": "tân thanh, cốc nam, hữu lũng", "Lào Cai": "sapa, sa pa", "Sơn La": "mộc châu",
     "Hà Nam": "phủ lý, duy tiên", "Nam Định": "hải hậu, giao thuỷ, nghĩa hưng, ý yên", "Ninh Bình": "nho quan, tam điệp, gia viễn, kim sơn",
     "Thanh Hoá": "bỉm sơn, sầm sơn, nghi sơn, nga sơn, nông cống, thọ xuân, hậu lộc, hoằng hoá, tĩnh gia, cẩm thuỷ, ngọc lặc",
     "Nghệ An": "vinh, cửa lò, diễn châu, quỳnh lưu, đô lương, yên thành, tân kỳ, thanh chương, nam đàn, nghi lộc, quỳ hợp, nghĩa đàn",
     "Hà Tĩnh": "kỳ anh, kì anh, hồng lĩnh, vũng áng, hương khê, can lộc, đức thọ, cẩm xuyên, thạch hà, nghi xuân, hương sơn, vũ quang",
-    "Quảng Bình": "đồng hới, ba đồn, quy đạt, lệ thuỷ, bố trạch", "Quảng Trị": "đông hà, lao bảo, la bảo",
+    "Quảng Bình": "đồng hới, ba đồn, quy đạt, lệ thuỷ, bố trạch", "Quảng Trị": "đông hà, lao bảo, la bảo, vĩnh linh",
     "Quảng Nam": "hội an, tam kỳ, chu lai, điện bàn", "Quảng Ngãi": "dung quất",
     "Bình Định": "quy nhơn, qui nhơn, diêu trì, phú tài, phù cát, phú cát, phù mỹ, tuy phước, hoài nhơn",
-    "Phú Yên": "tuy hoà", "Khánh Hoà": "ninh hoà, cam ranh", "Ninh Thuận": "phan rang", "Bình Thuận": "phan thiết",
+    "Phú Yên": "tuy hoà", "Khánh Hoà": "ninh hoà, cam ranh", "Ninh Thuận": "phan rang", "Bình Thuận": "phan thiết, vĩnh hảo",
     "Gia Lai": "pleiku, an khê, chư sê", "Đắk Lắk": "đak lak, đăk lăk, buôn ma thuột, buôn mê thuột, bmt", "Đắk Nông": "gia nghĩa",
     "Lâm Đồng": "bảo lộc, đức trọng", "Bình Phước": "đồng xoài, chơn thành", "Tây Ninh": "mộc bài",
     "Bình Dương": "dĩ an, bến cát, tân uyên, lái thiêu, thủ dầu một",
-    "Đồng Nai": "biên hoà, long thành, nhơn trạch, trảng bom, long khánh, trị an, la ngà, định quán",
+    "Đồng Nai": "biên hoà, long thành, nhơn trạch, trảng bom, long khánh, trị an, la ngà, định quán, vĩnh cửu",
     "Long An": "bến lức, đức hoà, cần giuộc", "Tiền Giang": "mỹ tho", "Đồng Tháp": "cao lãnh, sa đéc",
-    "An Giang": "long xuyên, châu đốc", "Kiên Giang": "rạch giá, phú quốc",
+    "An Giang": "long xuyên, châu đốc", "Kiên Giang": "rạch giá, phú quốc, vĩnh thuận",
+    "Sóc Trăng": "vĩnh châu", "Bạc Liêu": "vĩnh lợi",   # các huyện "Vĩnh …" dễ nhầm với TP Vinh khi viết không dấu
 }
 _DIA_DANH_KD = [(ten, _chuan_hoa(b)) for ten, ds in _DIA_DANH.items() for b in ds.split(",")]
 
@@ -293,14 +297,27 @@ def tim_tinh(dia_diem):
     return _tim(dia_diem, _TINH_KD) or _tim(dia_diem, _DIA_DANH_KD)
 
 
+# Tên chỉ đúng khi viết đúng dấu: "Vinh" (TP thuộc Nghệ An) khác "Vĩnh" (Vĩnh Lộc, Vĩnh Linh...).
+# So khớp làm trên chữ đã bỏ dấu nên cả hai đều thành "vinh"; với những tên này phải xem lại chữ gốc.
+_PHAI_DUNG_DAU = {"vinh": re.compile(r"(?<![^\W\d_])vinh(?![^\W\d_])")}
+
+
+# Không thêm "vĩnh lộc" (huyện ở Thanh Hoá, cũng là KCN ở TP.HCM) và "vĩnh hưng" (Long An, cũng là phường
+# ở Hà Nội): trùng tên nhiều nơi, để "không rõ" còn hơn đoán sai.
+
+
 def _tim(dia_diem, bang):
-    """Có nhiều tên thì lấy tên đứng sau cùng (cấp tỉnh hay viết cuối)."""
+    """Có nhiều tên thì lấy tên đứng sau cùng (cấp tỉnh hay viết cuối); cùng chỗ thì lấy tên dài hơn."""
     vb = _chuan_hoa(dia_diem)
-    tot, vi_tri = "", -1
+    goc = unicodedata.normalize("NFC", dia_diem or "").lower()
+    tot, vi_tri, dai = "", -1, 0
     for ten, bien in bang:
+        kiem_dau = _PHAI_DUNG_DAU.get(bien)
+        if kiem_dau and not kiem_dau.search(goc):
+            continue   # chỉ có "Vĩnh ..." chứ không có "Vinh"
         for m in re.finditer(r"(?<![a-z0-9])" + re.escape(bien) + r"(?![a-z0-9])", vb):
-            if m.start() > vi_tri:
-                tot, vi_tri = ten, m.start()
+            if m.start() > vi_tri or (m.start() == vi_tri and len(bien) > dai):
+                tot, vi_tri, dai = ten, m.start(), len(bien)
     return tot
 
 

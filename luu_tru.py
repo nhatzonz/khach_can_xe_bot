@@ -110,6 +110,40 @@ def _bai_sang_dong(b):
     }
 
 
+def dong_sang_bai(d):
+    """Ngược lại của _bai_sang_dong: 1 dòng Excel -> bài (để đưa khách cũ vào hàng chờ file)."""
+    def chu_gio(v):
+        g = _ra_gio(v)
+        return g.strftime("%d/%m/%Y %H:%M") if g else ""
+    return {
+        "thoi_gian_dang": chu_gio(d.get("Thời gian đăng")),
+        "thoi_diem": chu_gio(d.get("Thời gian quét")),
+        "sdt": str(d.get("SĐT") or ""),
+        "nguoi_dang": str(d.get("Tên khách") or ""),
+        "tinh_di": str(d.get("Tỉnh đi") or ""),
+        "noi_di": str(d.get("Nơi đi chi tiết") or ""),
+        "tinh_den": str(d.get("Tỉnh đến") or ""),
+        "noi_den": str(d.get("Nơi đến chi tiết") or ""),
+        "loai_xe": str(d.get("Loại xe") or ""),
+        "thoi_gian": str(d.get("Thời gian cần") or ""),
+        "khach_cu": str(d.get("Khách cũ?") or ""),
+        "noi_dung": str(d.get("Nội dung gốc") or ""),
+        "nhom": str(d.get("Nhóm") or ""),
+        "link": str(d.get("Link bài") or ""),
+    }
+
+
+def khoa_dong(d):
+    """Nhận diện 1 khách (dòng Excel): theo link bài, không có link thì theo SĐT + giờ + nội dung."""
+    import hashlib
+    link = str(d.get("Link bài") or "")
+    if any(k in link for k in ("/posts/", "/permalink", "story_fbid=")):   # link nhóm thì mọi bài giống nhau
+        return link
+    gio = d.get("Thời gian đăng") or d.get("Thời gian quét")
+    goc = f"{d.get('SĐT') or ''}|{gio}|{str(d.get('Nội dung gốc') or '')[:200]}"
+    return "nd:" + hashlib.sha1(goc.encode()).hexdigest()
+
+
 def _doc_dong_cu(ws, tieu_de):
     """Đọc các dòng dữ liệu đang có thành dict theo tên cột."""
     dong = []

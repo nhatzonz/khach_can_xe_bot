@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khách cần xe</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- Bộ icon (Lucide, nét 1.75) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+  <symbol id="i-file-up" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol>
+  <symbol id="i-user-check" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+  <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="ben">
+    <div class="logo">
+      <div class="logo-o"><svg class="i s18" style="width:22px;height:22px"><use href="#i-truck"/></svg></div>
+      <div><div class="logo-ten">Khách cần xe</div><div class="logo-phu">Quét nhóm Facebook</div></div>
+    </div>
+    <nav class="menu" aria-label="Điều hướng chính">
+      <button data-trang="tong_quan"><svg class="i"><use href="#i-dash"/></svg>Tổng quan</button>
+      <button data-trang="nick"><svg class="i"><use href="#i-users"/></svg>Nick &amp; nhóm</button>
+      <button data-trang="tu_khoa"><svg class="i"><use href="#i-tag"/></svg>Từ khoá</button>
+      <button data-trang="telegram"><svg class="i"><use href="#i-send"/></svg>Telegram</button>
+      <button data-trang="cai_dat"><svg class="i"><use href="#i-sliders"/></svg>Cài đặt</button>
+    </nav>
+    <div class="ben-duoi">
+      <div id="ben-tt" class="badge nho tt-nghi" style="align-self:flex-start"><span class="cham"></span><span>Đang dừng</span></div>
+      <div class="ben-nick">
+        <div class="nho-tieu-de">Nick đang quét</div>
+        <div id="ben-ds-nick" class="ben-nick"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="chinh">
+    <header class="dau">
+      <div><h1 id="tieu-de">Tổng quan</h1><p id="mo-ta"></p></div>
+      <div class="dau-phai">
+        <span id="da-luu" class="da-luu"><svg class="i s16"><use href="#i-check"/></svg>Đã lưu</span>
+        <span id="chua-luu" class="chua-luu an">Chưa lưu</span>
+        <button id="nut-luu" class="btn chinh-nut an" title="Lưu (⌘S / Ctrl+S)"><svg class="i s18"><use href="#i-save"/></svg>Lưu thay đổi</button>
+        <div id="badge-tt" class="badge tt-nghi"><span class="cham"></span><span>Đang dừng</span></div>
+      </div>
+    </header>
+
+    <div id="dai-dang-nhap" class="dai an" role="status">
+      <svg class="i"><use href="#i-key"/></svg>
+      <div class="chu">Đăng nhập Facebook cho nick <b id="dai-nick"></b> trong cửa sổ Chrome vừa mở. Tool tự nhận ra và đóng Chrome khi xong; nếu không tự đóng, bấm nút bên phải.</div>
+      <button id="nut-xong-dn" class="btn chinh-nut">Đã đăng nhập xong</button>
+    </div>
+
+    <div class="cuon" id="vung-cuon">
+      <!-- ============ Tổng quan ============ -->
+      <section class="trang" data-trang="tong_quan">
+        <div class="thanh-nut">
+          <div class="nhom-nut" role="group" aria-label="Điều khiển quét">
+            <button id="nut-tu-dong" class="btn chinh-nut"><svg class="i s18"><use href="#i-refresh"/></svg>Quét tự động</button>
+            <button id="nut-mot-lan" class="btn"><svg class="i s18"><use href="#i-play"/></svg>Quét 1 lần</button>
+            <button id="nut-dung" class="btn nguy" disabled><svg class="i s18"><use href="#i-stop"/></svg>Dừng</button>
+          </div>
+          <div class="nhom-nut" role="group" aria-label="File">
+            <button id="nut-gui-file" class="btn"><svg class="i s18"><use href="#i-file-up"/></svg>Gửi file bài mới</button>
+            <button id="nut-mo-excel" class="btn"><svg class="i s18"><use href="#i-sheet"/></svg>Mở file Excel</button>
+          </div>
+        </div>
+        <div class="luoi-so">
+          <div class="the-so"><div class="nhan-so"><span class="tron"><svg class="i s16"><use href="#i-user-check"/></svg></span>Khách hôm nay</div><div id="so-hom-nay" class="gia-tri noi">…</div><div class="phu">khách cần xe, không tính bài đăng lại</div></div>
+          <div class="the-so"><div class="nhan-so"><span class="tron"><svg class="i s16"><use href="#i-history"/></svg></span>Lượt gần nhất</div><div id="so-luot-cuoi" class="gia-tri">—</div><div id="phu-luot-cuoi" class="phu">chưa quét lượt nào</div></div>
+          <div class="the-so"><div class="nhan-so"><span class="tron"><svg class="i s16"><use href="#i-clock"/></svg></span>Lượt tiếp theo</div><div id="so-luot-sau" class="gia-tri">—</div><div id="phu-luot-sau" class="phu">chưa bật quét tự động</div></div>
+          <div class="the-so"><div class="nhan-so"><span class="tron"><svg class="i s16"><use href="#i-inbox"/></svg></span>Chờ gửi file</div><div id="so-cho-gui" class="gia-tri">—</div><div id="phu-cho-gui" class="phu">khách chưa gửi qua /file</div></div>
+        </div>
+        <div class="card card-log">
+          <div class="log-dau">
+            <h2>Nhật ký hoạt động</h2>
+            <span id="log-dem" class="dem an"><svg class="i s14"><use href="#i-clock"/></svg><span></span></span>
+            <span id="log-tt" class="trang-thai"></span>
+            <div style="flex-grow:1"></div>
+            <button id="nut-xoa-log" class="link">Xoá màn hình</button>
+            <button id="nut-mo-log" class="link">Mở file nhật ký</button>
+          </div>
+          <div id="log" class="log" tabindex="0" aria-label="Nhật ký hoạt động" aria-live="off"><div class="log-trong">Chưa có hoạt động nào.</div></div>
+        </div>
+      </section>
+
+      <!-- ============ Nick & nhóm ============ -->
+      <section class="trang an" data-trang="nick">
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;flex-grow:1">
+          <div class="card" style="flex:1 1 300px;max-width:380px">
+            <div><h2>Nick Facebook</h2><p class="mo-ta">Chọn nick để xem và sửa nhóm của nick đó</p></div>
+            <div id="ds-nick" class="ds-nick"></div>
+            <div class="nhom-nut" style="margin-top:auto">
+              <button id="nut-them-nick" class="btn"><svg class="i s18"><use href="#i-plus"/></svg>Thêm nick</button>
+              <button id="nut-dang-nhap" class="btn"><svg class="i s18"><use href="#i-key"/></svg>Đăng nhập lại</button>
+            </div>
+          </div>
+          <div class="card" style="flex:999 1 480px">
+            <div class="card-dau">
+              <div><h2 id="tieu-de-nhom">Nhóm của nick</h2><p class="mo-ta">Mỗi dòng một link nhóm. Nhóm nhập ở 2 nick thì nick đứng trước quét.</p></div>
+              <span id="dem-nhom" class="pill xanh">0 nhóm</span>
+            </div>
+            <label for="o-nhom" class="sr">Link nhóm Facebook</label>
+            <textarea id="o-nhom" class="vung so" spellcheck="false" style="min-height:360px" placeholder="https://www.facebook.com/groups/..."></textarea>
+            <div id="dang-giao" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted)"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Từ khoá ============ -->
+      <section class="trang an" data-trang="tu_khoa">
+        <div class="luoi-2 gian" style="flex-grow:1">
+          <div class="card">
+            <div style="display:flex;align-items:flex-start;gap:12px">
+              <span class="o-icon" style="background:var(--success-soft);color:var(--success)"><svg class="i s18"><use href="#i-check"/></svg></span>
+              <div style="flex-grow:1"><h2>Từ khoá cần xe</h2><p class="mo-ta">Bài có một trong các cụm này là khách cần xe</p></div>
+              <span id="dem-can" class="pill luc">0 cụm</span>
+            </div>
+            <label for="o-can" class="sr">Từ khoá cần xe</label>
+            <textarea id="o-can" class="vung" spellcheck="false" style="min-height:480px"></textarea>
+            <p class="goi-y" style="margin:0">Mỗi dòng một cụm. Viết có dấu hay không dấu đều bắt được.</p>
+          </div>
+          <div class="card">
+            <div style="display:flex;align-items:flex-start;gap:12px">
+              <span class="o-icon" style="background:var(--danger-soft);color:var(--danger)"><svg class="i s18"><use href="#i-ban"/></svg></span>
+              <div style="flex-grow:1"><h2>Từ khoá loại trừ</h2><p class="mo-ta">Dính một cụm này là bài nhà xe / tài xế, bị bỏ kể cả khi có từ cần xe</p></div>
+              <span id="dem-loai" class="pill do">0 cụm</span>
+            </div>
+            <label for="o-loai" class="sr">Từ khoá loại trừ</label>
+            <textarea id="o-loai" class="vung" spellcheck="false" style="min-height:480px"></textarea>
+            <p class="goi-y" style="margin:0">Mỗi dòng một cụm. Thêm cụm mới khi thấy bài nhà xe lọt vào danh sách khách.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Telegram ============ -->
+      <section class="trang an" data-trang="telegram">
+        <div class="luoi-2 gian">
+          <div class="card" style="gap:20px">
+            <div class="card-dau">
+              <div><h2>Kết nối bot</h2><p class="mo-ta">Nhóm chính nhận mọi khách và dùng được mọi lệnh</p></div>
+              <label style="display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--text-2);cursor:pointer">Gửi thông báo
+                <span class="cong-tac"><input type="checkbox" id="tg-bat" aria-label="Gửi thông báo Telegram"><span></span></span></label>
+            </div>
+            <div class="truong">
+              <label for="tg-token">Bot token</label>
+              <div class="hang-o">
+                <input id="tg-token" class="o so" type="password" spellcheck="false" autocomplete="off">
+                <button id="nut-hien-token" class="icon-btn vien" aria-label="Hiện token"><svg class="i s18"><use href="#i-eye"/></svg></button>
+              </div>
+            </div>
+            <div class="truong">
+              <label for="tg-chat">Chat ID nhóm chính</label>
+              <div class="hang-o">
+                <input id="tg-chat" class="o so" spellcheck="false">
+                <button id="nut-lay-chat" class="btn">Tự lấy Chat ID</button>
+                <button id="nut-gui-thu" class="btn">Gửi tin thử</button>
+              </div>
+            </div>
+            <div class="truong">
+              <label for="tg-quyen">ID được dùng lệnh</label>
+              <input id="tg-quyen" class="o" placeholder="Trống = mọi người trong nhóm chính" spellcheck="false">
+              <span class="goi-y">Cách nhau dấu phẩy. Gõ /id trong Telegram để xem ID của mình.</span>
+            </div>
+          </div>
+          <div class="card" style="gap:20px">
+            <div><h2>Cách gửi khách</h2><p class="mo-ta">Tin từng khách gửi ngay lúc thấy; file Excel gom các khách chưa gửi</p></div>
+            <label class="o-chon" style="cursor:pointer">
+              <span><span style="display:block;font-weight:600">Nhắn tin ngay từng khách</span><span class="goi-y">Có SĐT, tuyến, loại xe và link bài</span></span>
+              <span class="cong-tac"><input type="checkbox" id="tg-tung-bai" aria-label="Nhắn tin ngay từng khách"><span></span></span>
+            </label>
+            <div class="o-chon" style="flex-direction:column;align-items:stretch;gap:12px">
+              <label style="display:flex;justify-content:space-between;gap:16px;cursor:pointer">
+                <span><span style="display:block;font-weight:600">Tự gửi file Excel khách mới</span><span class="goi-y">Không có khách mới thì không gửi. Gõ /file để lấy ngay.</span></span>
+                <span class="cong-tac"><input type="checkbox" id="tg-file" aria-label="Tự gửi file Excel"><span></span></span>
+              </label>
+              <div style="display:flex;align-items:center;gap:10px">
+                <label for="tg-chu-ky" class="nhan">Mỗi</label>
+                <div class="o-don-vi"><input id="tg-chu-ky" inputmode="numeric" style="width:96px"><span>phút</span></div>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:auto">
+              <button id="nut-gui-file-2" class="btn"><svg class="i s18"><use href="#i-file-up"/></svg>Gửi file khách mới ngay</button>
+              <span id="tg-cho" class="pill xanh"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-dau">
+            <div style="max-width:720px"><h2>Nhóm phụ theo tuyến</h2><p class="mo-ta">Khách có tỉnh đi hoặc đến thuộc danh sách được gửi thêm vào nhóm đó; nhóm chính vẫn nhận đủ. Nhóm phụ dùng được /file /homnay /tuyen /trangthai trên khách của mình; chỉ ID được cấp quyền mới ra lệnh được.</p></div>
+            <button id="nut-them-nhom" class="btn chinh-nut"><svg class="i s18"><use href="#i-plus"/></svg>Thêm nhóm</button>
+          </div>
+          <div class="bang-vo">
+            <table>
+              <thead><tr><th>Nhóm</th><th>Chat ID</th><th>Tỉnh nhận</th><th>Người được ra lệnh</th><th style="text-align:right">Thao tác</th></tr></thead>
+              <tbody id="bang-nhom-phu"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Hướng dẫn kết nối</h2>
+          <ol class="buoc">
+            <li><span class="so">1</span><span>Tìm @BotFather, gửi <code>/newbot</code>, dán token nhận được vào ô Bot token.</span></li>
+            <li><span class="so">2</span><span>Thêm bot vào nhóm, gõ trong nhóm <code>/start@tên_bot</code> (phải có dấu /).</span></li>
+            <li><span class="so">3</span><span>Bấm Tự lấy Chat ID rồi Gửi tin thử. Chat ID của nhóm là số âm.</span></li>
+            <li><span class="so">4</span><span>Nhóm phụ: làm bước 2 trong nhóm đó, rồi Thêm nhóm ở bảng trên.</span></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ============ Cài đặt ============ -->
+      <section class="trang an" data-trang="cai_dat">
+        <div class="luoi-2">
+          <div class="card" style="gap:4px">
+            <h2>Nhịp quét</h2>
+            <p class="mo-ta" style="margin:0 0 12px">Quét chậm và không đều giúp nick ít bị Facebook để ý</p>
+            <div class="dong-cd"><div><label for="cd-chu-ky" class="ten">Quét tự động lặp lại mỗi</label><div class="phu">Thực tế lệch ±20% cho tự nhiên</div></div><div class="o-don-vi"><input id="cd-chu-ky" inputmode="numeric"><span>phút</span></div></div>
+            <div class="dong-cd"><div><label for="cd-nghi" class="ten">Nghỉ giữa 2 nhóm</label><div class="phu">Thời gian tối thiểu giữa hai nhóm</div></div><div class="o-don-vi"><input id="cd-nghi" inputmode="numeric"><span>giây</span></div></div>
+            <div class="dong-cd"><div><label for="cd-cuon" class="ten">Cuộn tối đa mỗi nhóm</label><div class="phu">Khi đọc bù sau lúc tắt tool</div></div><div class="o-don-vi"><input id="cd-cuon" inputmode="numeric"><span>lần</span></div></div>
+            <div class="dong-cd"><div><label for="cd-lui" class="ten">Đọc bù bài bị lỡ tối đa</label><div class="phu">Khi tắt tool hoặc nghỉ đêm</div></div><div class="o-don-vi"><input id="cd-lui" inputmode="numeric"><span>giờ</span></div></div>
+          </div>
+          <div class="cot">
+            <div class="card">
+              <label style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;cursor:pointer">
+                <span style="display:flex;gap:12px;align-items:flex-start">
+                  <span class="o-icon" style="background:var(--purple-soft);color:var(--purple-text)"><svg class="i s18"><use href="#i-moon"/></svg></span>
+                  <span><span style="display:block;font-size:16px;font-weight:600">Nghỉ ban đêm</span><span class="goi-y">Không quét trong khung giờ này, sáng ra đọc bù</span></span>
+                </span>
+                <span class="cong-tac"><input type="checkbox" id="cd-dem" aria-label="Nghỉ ban đêm"><span></span></span>
+              </label>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-left:48px">
+                <label for="cd-dem-tu" class="nhan">Từ</label>
+                <div class="o-don-vi"><input id="cd-dem-tu" inputmode="numeric" style="width:60px"><span>giờ</span></div>
+                <label for="cd-dem-den" class="nhan">đến</label>
+                <div class="o-don-vi"><input id="cd-dem-den" inputmode="numeric" style="width:60px"><span>giờ sáng</span></div>
+              </div>
+            </div>
+            <div class="card" style="gap:4px">
+              <h2>Chạy 24/7</h2>
+              <p class="mo-ta" style="margin:0 0 8px">Hai tuỳ chọn này lưu ngay khi bật / tắt</p>
+              <label class="dong-cd" style="cursor:pointer"><span class="ten">Tự mở tool khi bật máy</span><span class="cong-tac"><input type="checkbox" id="cd-tu-mo" aria-label="Tự mở tool khi bật máy"><span></span></span></label>
+              <label class="dong-cd" style="cursor:pointer"><span class="ten">Tự bắt đầu quét tự động khi mở tool</span><span class="cong-tac"><input type="checkbox" id="cd-tu-quet" aria-label="Tự bắt đầu quét tự động khi mở tool"><span></span></span></label>
+            </div>
+          </div>
+          <div class="card" style="gap:12px">
+            <h2>File Excel kết quả</h2>
+            <label for="cd-excel" class="sr">Đường dẫn file Excel</label>
+            <div class="hang-o">
+              <input id="cd-excel" class="o so" spellcheck="false" style="background:var(--field-bg)">
+              <button id="nut-chon-excel" class="btn">Chọn…</button>
+              <button id="nut-mo-excel-2" class="btn">Mở</button>
+            </div>
+            <span class="goi-y">Tự sao lưu mỗi ngày, giữ 14 bản gần nhất</span>
+          </div>
+          <div class="card" style="gap:4px">
+            <h2 style="margin-bottom:8px">Tuỳ chọn khác</h2>
+            <label class="dong-cd" style="cursor:pointer"><span><span class="ten" style="display:block">Lưu bài “Cần xem lại”</span><span class="phu">Bài không có từ khoá nhưng có SĐT và tuyến</span></span><span class="cong-tac"><input type="checkbox" id="cd-xem-lai" aria-label="Lưu bài cần xem lại"><span></span></span></label>
+            <label class="dong-cd" style="cursor:pointer"><span><span class="ten" style="display:block">Ẩn trình duyệt khi quét</span><span class="phu" style="color:var(--warning-text)">Dễ bị Facebook phát hiện hơn, không khuyến khích</span></span><span class="cong-tac"><input type="checkbox" id="cd-an" aria-label="Ẩn trình duyệt khi quét"><span></span></span></label>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="hop-thoai"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -145,7 +145,24 @@ def _khi_dong(api):
     return True
 
 
+FILE_LOGO = os.path.join(paths.BUNDLE_DIR, "logo_app.png")
+
+
+def _dat_logo_dock():
+    """macOS: icon trên Dock / ⌘Tab là logo của tool thay vì icon Python. Thiếu file hay lỗi thì bỏ qua."""
+    if sys.platform != "darwin" or not os.path.exists(FILE_LOGO):
+        return
+    try:
+        from AppKit import NSApplication, NSImage
+        anh = NSImage.alloc().initWithContentsOfFile_(FILE_LOGO)
+        if anh:
+            NSApplication.sharedApplication().setApplicationIconImage_(anh)
+    except Exception:
+        pass
+
+
 def chay():
+    _dat_logo_dock()
     dk = dieu_khien.DieuKhien()
     api = Api(dk)
     cua_so = webview.create_window(
@@ -162,7 +179,8 @@ def chay():
             pass
     dk.khi_dang_nhap_xong = dua_len_truoc
     # Bot Telegram, gửi file định kỳ, tự quét khi mở... chạy khi cửa sổ đã hiện
-    webview.start(dk.khoi_dong, debug="--debug" in sys.argv)
+    webview.start(dk.khoi_dong, debug="--debug" in sys.argv,
+                  icon=FILE_LOGO if os.path.exists(FILE_LOGO) else None)
 
 
 def _bao_dang_mo():

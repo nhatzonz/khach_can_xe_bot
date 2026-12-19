@@ -32,6 +32,7 @@ svg.i.s18 { width: 18px; height: 18px; } svg.i.s16 { width: 16px; height: 16px; 
 .ben { width: 248px; flex-shrink: 0; background: var(--card); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px 16px; overflow-y: auto; }
 .logo { display: flex; align-items: center; gap: 12px; padding: 0 8px 32px; }
 .logo-o { width: 40px; height: 40px; border-radius: var(--r-ctl); background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; }
+.logo-anh { width: 40px; height: 40px; border-radius: var(--r-ctl); object-fit: cover; flex: none; }
 .logo-ten { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
 .logo-phu { font-size: 13px; color: var(--muted); }
 .menu { display: flex; flex-direction: column; gap: 4px; }
